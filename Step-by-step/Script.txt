@@ -1,0 +1,211 @@
+* Script.js
+
+All’avvio, il sito chiama  e mostra i libri.
+Quando l’utente digita nella barra di ricerca, viene chiamata l’API con 
+I risultati vengono mostrati in una griglia responsive.
+
+
+- DALLA RIGA 1 ALLA 3:  Costanti e riferimenti al DOM
+
+baseUrl:
+   - Cosa: stringa con l’endpoint base dell’API Gutendex.
+   (endpoint: punto di accesso che si connette a una rete per scambiare dati, come computer, smartphone, server, 
+   stampanti, dispositivi IoT (Internet delle Cose) o punti di accesso per API software)
+   - Perché: così se domani cambi API o aggiungi parametri fissi, modifichi una sola variabile.
+   
+container:
+   - Cosa: riferimento al <main id="booksContainer"></main> in index.html.
+   - Perché: è dove andremo ad inserire dinamicamente le card dei libri ( innerHTML e appendChild ).
+
+searchInput: 
+   - Cosa: riferimento all’<input id="searchInput" type="text" placeholder="Cerca un libro...">.
+   - Perché: ci serve per “ascoltare” cosa digita l’utente e lanciare la ricerca.
+
+
+
+- RIGA 6:  Caricamento iniziale dei libri
+     Cosa: chiama la funzione fetchBooks(); appena viene caricato lo script (quindi quando la pagina è pronta).
+     Effetto: fa una prima richiesta a https://gutendex.com/books/ senza ricerca, così mostri subito una lista di libri all’utente, 
+     anche se non ha ancora scritto niente.
+
+
+
+- DALLA RIGA 9 ALLA 12:  Ricerca mentre l’utente digita
+
+searchInput.addEventListener("input", ...):
+  - Cosa: aggiunge un “ascoltatore” sull’evento input, che scatta ogni volta che il contenuto dell’input cambia (ogni tasto premuto, copia/incolla, ecc.).
+  - Perché: vogliamo che la ricerca sia “live”, senza bisogno di premere un bottone.
+
+const query = searchInput.value.trim();
+  - Cosa: prende il valore dell’input (value) e toglie spazi iniziali/finali con trim().
+  - Perché: evita di mandare query tipo "   dante " che sarebbero un po’ sporche; la query diventa "dante".
+
+fetchBooks(query);
+  - Cosa: richiama la stessa funzione di prima ma questa volta passando una stringa di ricerca.
+  - Effetto: se query è vuota → chiama l’API senza ?search=....
+
+Se query ha testo → chiama l’API con ?search=<testo>.
+
+
+
+- DALLA RIGA 14 ALLA 24:  Funzione principale: fetchBooks
+
+    async function fetchBooks(search = "") 
+       - async:
+         Cosa: indica che dentro la funzione useremo await.
+         Perché: ci serve per aspettare la risposta della fetch senza usare then().catch().
+
+       - Parametro search = "":
+         Cosa: parametro opzionale. Se non passi nulla, search assume automaticamente il valore "" (stringa vuota).
+         Perché: così puoi chiamare fetchBooks() (senza argomenti) all’inizio, e fetchBooks("dante") quando l’utente cerca.
+
+      - Messaggio di caricamento:  container.innerHTML = "<p>Caricamento...</p>";   
+         Cosa: svuota il contenuto del container e mostra un testo “Caricamento…”.
+         Perché: dà un feedback visivo all’utente mentre aspettiamo la risposta dell’API, invece di lasciare lo spazio vuoto.
+
+      - Blocco try { ... } catch { ... }
+        Serve a gestire eventuali errori nella richiesta API o nella manipolazione dei dati.
+
+      - La Fetch:  const res = await fetch(API_URL + (search ? `?search=${search}` : ""));
+        await fetch(...):
+        Cosa: manda una richiesta HTTP GET all’URL costruito e aspetta la risposta.
+
+      - Costruzione dell’URL:
+        baseUrl è "https://gutendex.com/books/".
+        (search ? \?search=${search}` : "")` è un operatore ternario:
+           - se search è truthy (non vuota) → aggiunge ?search=<valore>.
+           - se search è vuota → aggiunge una stringa vuota, quindi rimane solo l’URL base.
+
+      - Esempi:
+        fetchBooks() → URL: https://gutendex.com/books/
+        fetchBooks("dante") → URL: https://gutendex.com/books/?search=dante
+
+        Se volessi essere super pulito, potresti anche fare encodeURIComponent(search) per gestire spazi o caratteri speciali.
+
+      - Parsing della risposta:  const data = await res.json();
+         Cosa: prende l’oggetto Response di fetch e lo converte in JSON (anche qui await perché è asincrono).
+         Risultato: data diventa un oggetto JS. Per Gutendex, ha una struttura tipo:
+             - data.count → numero totale risultati
+             - data.results → array di libri
+
+      - Passaggio alla funzione di rendering:  renderBooks(data.results);
+          Cosa: chiama renderBooks passando l’array di libri.
+          Perché: separiamo la logica “prendo i dati” dalla logica “mostro i dati”. Questo rende il codice più leggibile e riusabile.
+
+      - Gestione degli errori:  catch (error) {
+                                container.innerHTML = "<p>Errore nel caricamento dei libri.</p>";
+                                }
+          Cosa: se qualcosa dentro il try genera un errore (es: problema di rete, JSON non valido, ecc.), il flusso entra qui.
+          Effetto: il container mostra un messaggio di errore.
+          Per migliorare: potresti anche loggare l’errore in console:  console.error(error);
+
+
+
+- DALLA RIGA 26 ALLA 49: Funzione di rendering: renderBooks
+  
+     - Pulizia iniziale:  container.innerHTML = "";
+         Cosa: svuota completamente il contenuto del container.
+         Perché: evita di mescolare i risultati nuovi con quelli vecchi, o lasciare “Caricamento…” in mezzo ai libri.
+
+
+     - Gestione caso “nessun risultato”
+
+     if (books.length === 0) {
+     container.innerHTML = "<p>Nessun libro trovato.</p>";
+     return;
+     }
+
+      	Cosa: controlla se l’array books è vuoto.
+      	Se sì: mostra il messaggio “Nessun libro trovato” e return per uscire dalla funzione.
+ 	      Perché: così l’utente capisce che la ricerca non ha prodotto risultati, invece di vedere una pagina bianca.
+
+
+     - Creazione di ogni card libro  
+
+       books.forEach(book => {
+       const div = document.createElement("div");
+       div.className = "book";
+       ...
+       container.appendChild(div);
+       });
+
+        books.forEach(...):
+        Cosa: itera su ogni oggetto libro nell’array books.
+
+        document.createElement("div"):
+        crea un nuovo <div> per la card.
+
+        div.className = "book";
+        assegna la classe CSS book (usata nel tuo style.css per lo stile).
+
+     Alla fine di ogni iterazione:
+     container.appendChild(div);
+
+     aggiunge la card al DOM, dentro il container.
+
+
+     - Estrazione dell’immagine:  const img = book.formats["image/jpeg"] || "";
+
+          book.formats: è un oggetto con vari formati disponibili (es. "text/html", "application/epub+zip", "image/jpeg", ecc.).
+
+          book.formats["image/jpeg"]: tenta di leggere la proprietà con chiave "image/jpeg" (normalmente è l’URL della copertina).
+
+          || "": se non esiste o è undefined, usa la stringa vuota.
+
+          Perché: evita errori tipo src="undefined" nell’<img>.
+
+
+     - Estrazione e formattazione degli autori:  const authors = book.authors.map(a => a.name).join(", ");
+
+           book.authors:  è un array di oggetti autore, tipo:  (Json)
+           [
+            { "name": "Dante Alighieri", "birth_year": 1265, "death_year": 1321 }
+           ]
+
+        
+           map(a => a.name): crea un nuovo array solo con i nomi, es: ["Dante Alighieri"] oppure ["Autore 1", "Autore 2"].
+
+           .join(", "): unisce l’array in una stringa separata da virgole: ["Autore 1", "Autore 2"] → "Autore 1, Autore 2".
+
+
+     - Riempire l’HTML della card:
+         div.innerHTML = `
+         <img src="${img}" alt="Cover">
+         <h3>${book.title}</h3>
+         <p><strong>Autori:</strong> ${authors || "Sconosciuti"}</p>
+         `;
+
+         Template literal: le backtick `...` permettono di scrivere HTML multilinea e interpolare variabili con ${...}.
+
+         <img src="${img}" alt="Cover"> mostra la copertina se img ha un URL; se img è "", l’immagine non si carica ma non rompe nulla.
+
+         <h3>${book.title}</h3> mostra il titolo del libro.
+
+         <p><strong>Autori:</strong> ${authors || "Sconosciuti"}</p> 
+             se authors è una stringa non vuota → la mostra;
+             se authors è vuota → mostra "Sconosciuti".
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
